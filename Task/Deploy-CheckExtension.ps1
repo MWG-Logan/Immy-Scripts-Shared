@@ -99,6 +99,25 @@ Page Blocking toggle. Maps to "Enable Page Blocking".
 | `1`   | Enabled (default)    |
 '@)][ValidateSet(0,1)][int]$EnablePageBlocking = 1,
     [Parameter(HelpMessage=@'
+Block Device Code Sign-in toggle. Maps to "Block Device Code Sign-in" (Check 1.4.0+).
+Blocks the Microsoft device code sign-in page (microsoft.com/devicelogin).
+Turn off only for tenants that sign in to devices or tools with device codes (Teams Rooms, Azure CLI).
+Also stops when EnablePageBlocking=0.
+| State | Effect               |
+|-------|----------------------|
+| `0`   | Disabled             |
+| `1`   | Enabled (default)    |
+'@)][ValidateSet(0,1)][int]$BlockDeviceCodeFlow = 1,
+    [Parameter(HelpMessage=@'
+Block ClickFix Attacks toggle. Maps to "Block ClickFix Attacks" (Check 1.4.0+).
+Blocks pages that copy a command to the clipboard and tell the user to paste it into Run, File Explorer or a terminal.
+Also stops when EnablePageBlocking=0.
+| State | Effect               |
+|-------|----------------------|
+| `0`   | Disabled             |
+| `1`   | Enabled (default)    |
+'@)][ValidateSet(0,1)][int]$BlockClickFix = 1,
+    [Parameter(HelpMessage=@'
 CIPP Reporting toggle. Maps to "Enable CIPP Reporting".
 | State | Effect                                          |
 |-------|-------------------------------------------------|
@@ -200,8 +219,8 @@ Webhook URL endpoint. Required if EnableGenericWebhook=1. Blank by default.
 '@)][string]$WebhookUrl = '',
     [Parameter(HelpMessage=@'
 Event types to send to the generic webhook.
-Available: detection_alert, false_positive_report, page_blocked, rogue_app_detected, threat_detected, validation_event.
-'@)][ValidateSet('detection_alert','false_positive_report','page_blocked','rogue_app_detected','threat_detected','validation_event')][string[]]$WebhookEvents,
+Available: detection_alert, false_positive_report, page_blocked, rogue_app_detected, threat_detected, validation_event, domain_squatting_detected.
+'@)][ValidateSet('detection_alert','false_positive_report','page_blocked','rogue_app_detected','threat_detected','validation_event','domain_squatting_detected')][string[]]$WebhookEvents,
 
     [Parameter(HelpMessage=@'
 Branding: Company Name shown in extension UI.
@@ -262,6 +281,8 @@ function Get-DesiredItem {
         [int]$EnableValidPageBadge,
         [int]$ValidPageBadgeTimeout,
         [int]$EnablePageBlocking,
+        [int]$BlockDeviceCodeFlow,
+        [int]$BlockClickFix,
         [int]$EnableCippReporting,
         [string]$CippServerUrl,
         [string]$CippTenantId,
@@ -312,6 +333,8 @@ function Get-DesiredItem {
             @{ Path=$b.ManagedKey; Name='enableValidPageBadge';  Type='DWord';  Value=$EnableValidPageBadge },
             @{ Path=$b.ManagedKey; Name='validPageBadgeTimeout'; Type='DWord';  Value=$ValidPageBadgeTimeout },
             @{ Path=$b.ManagedKey; Name='enablePageBlocking';    Type='DWord';  Value=$EnablePageBlocking },
+            @{ Path=$b.ManagedKey; Name='blockDeviceCodeFlow';   Type='DWord';  Value=$BlockDeviceCodeFlow },
+            @{ Path=$b.ManagedKey; Name='blockClickFix';         Type='DWord';  Value=$BlockClickFix },
             @{ Path=$b.ManagedKey; Name='enableCippReporting';   Type='DWord';  Value=$EnableCippReporting },
             @{ Path=$b.ManagedKey; Name='cippServerUrl';         Type='String'; Value=$CippServerUrl },
             @{ Path=$b.ManagedKey; Name='cippTenantId';          Type='String'; Value=$CippTenantId },
@@ -448,6 +471,8 @@ $desiredItems = Get-DesiredItem `
     -EnableValidPageBadge $EnableValidPageBadge `
     -ValidPageBadgeTimeout $ValidPageBadgeTimeout `
     -EnablePageBlocking $EnablePageBlocking `
+    -BlockDeviceCodeFlow $BlockDeviceCodeFlow `
+    -BlockClickFix $BlockClickFix `
     -EnableCippReporting $EnableCippReporting `
     -CippServerUrl $CippServerUrl `
     -CippTenantId $effectiveCippTenantId `
