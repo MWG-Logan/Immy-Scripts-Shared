@@ -200,7 +200,7 @@ process {
         & "$env:windir\System32\deviceenroller.exe" /c /AutoEnrollMDM
     }
 
-    function Get-RecentMdmEvents {
+    function Get-RecentMdmEvent {
         $events = Invoke-ImmyCommand {
             # Enrollment failures (ex. the server's UserLicense fault) land in the Enrollment log, not Admin.
             foreach ($log in 'Enrollment', 'Admin') {
@@ -400,7 +400,7 @@ public static extern int UnregisterDeviceWithManagement(IntPtr enrollmentID);
                 }
                 Write-Host "UnregisterDeviceWithManagement returned $($result.HResult)."
                 if ($result.HResult -ne '0x00000000') {
-                    throw "Unenrollment failed with HRESULT $($result.HResult). Recent MDM events:`n$(Get-RecentMdmEvents)"
+                    throw "Unenrollment failed with HRESULT $($result.HResult). Recent MDM events:`n$(Get-RecentMdmEvent)"
                 }
                 $attempt = 0
                 do {
@@ -409,7 +409,7 @@ public static extern int UnregisterDeviceWithManagement(IntPtr enrollmentID);
                     $remaining = Get-MdmEnrollmentList -FromState (Get-IntuneEnrollmentState)
                 } while ($remaining.Count -gt 0 -and $attempt -lt 12)
                 if ($remaining.Count -gt 0) {
-                    throw "Unenrollment call succeeded but the enrollment is still present after 2 minutes. Recent MDM events:`n$(Get-RecentMdmEvents)"
+                    throw "Unenrollment call succeeded but the enrollment is still present after 2 minutes. Recent MDM events:`n$(Get-RecentMdmEvent)"
                 }
                 Write-Host 'MDM enrollment removed. The device record in Intune and Entra is not deleted by this task.'
                 return
@@ -426,14 +426,14 @@ public static extern int UnregisterDeviceWithManagement(IntPtr enrollmentID);
                 }
                 Write-Host "RegisterDeviceWithManagement returned $($result.HResult)."
                 if ($result.HResult -ne '0x00000000') {
-                    throw "MDM-only enrollment failed with HRESULT $($result.HResult). Recent MDM events:`n$(Get-RecentMdmEvents)"
+                    throw "MDM-only enrollment failed with HRESULT $($result.HResult). Recent MDM events:`n$(Get-RecentMdmEvent)"
                 }
                 $after = Wait-ForEnrollment -Checks 18
                 if ($after.Enrolled) {
                     Write-Host "Enrolled in Intune. Enrollment $($after.EnrollmentId) ($($after.EnrollmentUpn))."
                     return
                 }
-                throw "Enrollment call succeeded but no enrollment with a valid MDM certificate appeared within 3 minutes. Recent MDM events:`n$(Get-RecentMdmEvents)"
+                throw "Enrollment call succeeded but no enrollment with a valid MDM certificate appeared within 3 minutes. Recent MDM events:`n$(Get-RecentMdmEvent)"
             }
 
             # ---- Joined path
@@ -469,7 +469,7 @@ public static extern int UnregisterDeviceWithManagement(IntPtr enrollmentID);
                 Write-Host "Enrolled in Intune. Enrollment $($after.EnrollmentId) ($($after.EnrollmentUpn))."
                 return
             }
-            throw "Enroller ran but this PC did not enroll in Intune within 5 minutes. Recent MDM events:`n$(Get-RecentMdmEvents)"
+            throw "Enroller ran but this PC did not enroll in Intune within 5 minutes. Recent MDM events:`n$(Get-RecentMdmEvent)"
         }
     }
 }
