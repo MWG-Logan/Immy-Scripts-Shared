@@ -262,7 +262,7 @@ process {
                 $response = Invoke-RestMethod -Method Post -Uri "https://login.microsoftonline.com/$AzureTenantId/oauth2/token" -ContentType 'application/x-www-form-urlencoded' -Body $body -ErrorAction Stop
             } catch {
                 $desc = $null
-                try { $desc = ($_.ErrorDetails.Message | ConvertFrom-Json).error_description } catch {}
+                try { $desc = ($_.ErrorDetails.Message | ConvertFrom-Json).error_description } catch { Write-Verbose 'The sign-in error response was not JSON; using the exception message.' }
                 if (-not $desc) { $desc = $_.Exception.Message }
                 throw "DEM sign-in failed for $DEMUsername. $desc If this mentions MFA (AADSTS50076/50079), use the OAuth2 option instead."
             }
