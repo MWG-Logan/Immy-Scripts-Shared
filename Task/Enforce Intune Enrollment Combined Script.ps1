@@ -23,11 +23,13 @@ EnrollmentMode
                          PCs. Does not delete the device record in Intune or Entra.
 
 TEST passes only when this PC is really enrolled in Intune:
-  - an enrollment key with ProviderID "MS DM Server", and
+  - an enrollment key with ProviderID "MS DM Server" and EnrollmentState 1 (enrolled), and
   - an unexpired Intune MDM device certificate, in the machine store or the SYSTEM account's
     personal store (user-driven enrollments keep it there; everything here runs as SYSTEM).
 The registry policy values are NOT part of the test. They are only a means to enroll.
-In NotEnrolled mode the test passes when no such enrollment key exists.
+An enrollment key in any other state is a failed or half-removed enrollment. It does not
+count as enrolled, and NotEnrolled still removes it.
+In NotEnrolled mode the test passes when no "MS DM Server" enrollment key exists, in any state.
 
 SET for a joined PC that is not enrolled:
   1. Writes the auto-enroll policy values and MDM URLs.
@@ -134,10 +136,11 @@ process {
                 Where-Object { $_.ProviderID -eq 'MS DM Server' } |
                 ForEach-Object {
                     [pscustomobject]@{
-                        EnrollmentId   = $_.PSChildName
-                        Upn            = $_.UPN
-                        AADTenantID    = $_.AADTenantID
-                        EnrollmentType = $_.EnrollmentType
+                        EnrollmentId    = $_.PSChildName
+                        Upn             = $_.UPN
+                        AADTenantID     = $_.AADTenantID
+                        EnrollmentType  = $_.EnrollmentType
+                        EnrollmentState = $_.EnrollmentState
                     }
                 })
 
@@ -146,7 +149,9 @@ process {
                 Sort-Object NotAfter -Descending |
                 Select-Object -First 1
 
-            $first = $enrollmentList | Select-Object -First 1
+            # EnrollmentState 1 = enrolled. Any other value is an enrollment that failed or was
+            # only partly removed; its key can outlive it next to a still-valid certificate.
+            $first = $enrollmentList | Where-Object { $_.EnrollmentState -eq 1 } | Select-Object -First 1
             $certExpires = $null
             if ($cert) { $certExpires = $cert.NotAfter.ToString('s') }
 
@@ -190,10 +195,10 @@ process {
     $EnrollerScript = {
         $enrolled = Get-ChildItem 'HKLM:\SOFTWARE\Microsoft\Enrollments' -ErrorAction SilentlyContinue |
             ForEach-Object { Get-ItemProperty -Path $_.PSPath } |
-            Where-Object { $_.ProviderID -eq 'MS DM Server' }
+            Where-Object { $_.ProviderID -eq 'MS DM Server' -and $_.EnrollmentState -eq 1 }
         $cert = Get-ChildItem 'Cert:\LocalMachine\My', 'Cert:\CurrentUser\My' -ErrorAction SilentlyContinue |
             Where-Object { $_.Issuer -like '*Microsoft Intune MDM Device CA*' -and $_.NotAfter -gt (Get-Date) }
-        # Same test as Get-IntuneEnrollmentState: key AND unexpired certificate
+        # Same test as Get-IntuneEnrollmentState: enrolled key AND unexpired certificate
         if ($enrolled -and $cert) { exit 0 }
         # Give the logon time to finish so the user's Entra token is available
         Start-Sleep -Seconds 60
@@ -381,7 +386,7 @@ public static extern int UnregisterDeviceWithManagement(IntPtr enrollmentID);
             if ($ok) {
                 Write-Host "Enrolled in Intune. Enrollment $($State.EnrollmentId) ($($State.EnrollmentUpn)), MDM certificate valid until $($State.MdmCertExpires)."
             } else {
-                Write-Warning "NOT enrolled in Intune. Enrollment key: $([bool]$State.EnrollmentId). Valid MDM certificate: $([bool]$State.MdmCertExpires)."
+                Write-Warning "NOT enrolled in Intune. Enrollment key in the enrolled state: $([bool]$State.EnrollmentId). Valid MDM certificate: $([bool]$State.MdmCertExpires)."
             }
             return $ok
         }
